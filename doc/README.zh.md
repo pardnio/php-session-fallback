@@ -1,9 +1,9 @@
-最後更新：2026-10-25
+最後更新：2026-12-26
 
 > [!NOTE]
-> 此 README 由 [SKILL](https://github.com/agenvoy/skill-readme-generate) 生成，英文版請參閱 [這裡](../README.md)。
+> 此 README 由 [SKILL](https://github.com/agenvoy/skill-readme-generate) 生成。
 
----
+***
 
 <p align="center">
 <strong>SESSIONS THAT SURVIVE A REDIS OUTAGE!</strong>
@@ -11,10 +11,15 @@
 
 <p align="center">
 <a href="https://packagist.org/packages/pardnchiu/session"><img src="https://img.shields.io/packagist/v/pardnchiu/session?include_prereleases&style=for-the-badge" alt="Packagist"></a>
+<a href="https://packagist.org/packages/pardnchiu/session"><img src="https://img.shields.io/packagist/dt/pardnchiu/session?include_prereleases&style=for-the-badge" alt="Downloads"></a>
 <a href="https://packagist.org/packages/pardnchiu/session"><img src="https://img.shields.io/packagist/l/pardnchiu/session?include_prereleases&style=for-the-badge" alt="License"></a>
 </p>
 
----
+<p align="center">
+<a href="../README.md">English</a> · <strong>繁體中文</strong> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a> · <a href="https://php-session-fallback.pardn.io/zh/">文件</a>
+</p>
+
+***
 
 > PHP Session 管理器，具備 Redis 儲存、自動檔案備援與 Session 固定攻擊防護
 
@@ -33,7 +38,7 @@
 - **原生 Session 相容** — 只調整 PHP 的 save handler 與儲存路徑，既有直接操作 $_SESSION 的程式碼不必改寫。
 - **七天登入保留** — Cookie 存活期與垃圾回收期一律設為 7 天，使用者關閉瀏覽器後仍維持登入。
 - **Session 固定攻擊防護** — 一個方法即可重新產生 Session ID 並同時刪除舊的 Session 資料。
-- **建立時間追蹤** — 首次查詢時記錄 Session 建立時間，便於實作閒置或絕對逾時登出。
+- **建立時間追蹤** — 首次查詢時記錄 Session 建立時間，便於實作登入滿一定時間後自動登出。
 
 ## 架構
 
@@ -58,9 +63,9 @@ graph TB
 Just [open an issue](https://github.com/pardnio/php-session-fallback/issues/new) to share an idea.
 
 <a href="https://github.com/pardnio/php-session-fallback/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=pardnio/php-session-fallback&cache_bust=2026-10-25" alt="php-session-fallback contributors" />
+  <img src="https://contrib.rocks/image?repo=pardnio/php-session-fallback&cache_bust=2026-12-26" alt="php-session-fallback contributors" />
 </a>
 
----
+***
 
 ©️ 2024 [邱敬幃 Pardn Chiu](https://www.linkedin.com/in/pardnchiu)

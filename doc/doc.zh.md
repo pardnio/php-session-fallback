@@ -1,6 +1,6 @@
 # php-session-fallback - 技術文件
 
-最後更新：2026-10-25
+最後更新：2026-12-26
 
 > 返回 [README](./README.zh.md)
 
@@ -8,9 +8,9 @@
 
 - PHP 8.0 以上
 - Composer
-- Redis 模式：PHP `redis` 擴充（提供 `redis` session save handler）
+- Redis 模式：PHP `redis` 擴充（提供 `redis` session save handler），以及設有密碼的 Redis 伺服器
 - 提供 `isConnected()` 的 Redis 客戶端物件，例如 [`pardnchiu/redis-cli`](https://github.com/pardnio/php-redis-cli) 的 `pardnchiu\RDB`
-- 檔案模式：`$_SERVER["DOCUMENT_ROOT"]/storage/sessions` 可建立且可寫入
+- 檔案模式：`$_SERVER["DOCUMENT_ROOT"]/storage/sessions` 可建立且可寫入，並禁止從網頁存取
 
 ## 安裝
 
@@ -29,6 +29,8 @@ cd php-session-fallback
 composer install
 ```
 
+Composer 會提示這兩個套件已標為 abandoned，但仍會完成安裝。
+
 套件以 PSR-4 將 `PD\` 對應至 `src/`。
 
 ## 設定
@@ -37,11 +39,13 @@ composer install
 
 | 變數 | 必填 | 說明 |
 |------|------|------|
-| `REDIS_HOST` | 是 | Redis 主機；原始碼的 `localhost` 預設值因型別轉換優先序不會生效 |
-| `REDIS_PORT` | 是 | Redis 埠號；`6379` 預設值同上不會生效 |
-| `REDIS_PASSWORD` | 是 | Redis 密碼，無密碼時設為空字串 |
+| `REDIS_HOST` | 是 | Redis 主機 |
+| `REDIS_PORT` | 是 | Redis 埠號 |
+| `REDIS_PASSWORD` | 是 | Redis 密碼，只用英文字母與數字；沒有設定密碼的 Redis 伺服器會拒絕連線 |
 
 save path 組成為 `tcp://<host>:<port>?auth=<password>&database=0&persistent=1`。
+
+這些值讀自 `$_ENV`。PHP 隨附的 `php.ini` 不會填入它，請設定 `variables_order = "EGPCS"`，或以 phpdotenv 等函式庫載入 `.env` 檔。少了任何一個變數都會輸出警告，而這段輸出會讓 Session 無法啟動。
 
 ### 建構子會套用的 ini 設定
 
@@ -55,6 +59,16 @@ save path 組成為 `tcp://<host>:<port>?auth=<password>&database=0&persistent=1
 | `session.save_path` | Redis URI 或 `DOCUMENT_ROOT/storage/sessions` |
 
 正式環境若不希望輸出錯誤，需在建構之後自行覆寫 `display_errors`。
+
+### 禁止從網頁存取 Session 檔案
+
+檔案模式的 Session 存在網站根目錄內，請在網頁伺服器禁止存取這個路徑，以 nginx 為例：
+
+```nginx
+location ^~ /storage/ {
+    deny all;
+}
+```
 
 ## 使用方式
 
@@ -100,17 +114,35 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 function login(Session $session, int $userId): void
 {
     $session->regenerateId();
+    $session->delete("created_time");
+    $session->getCreatedTime();
     $session->set("user_id", $userId);
 }
 
-if (time() - $session->getCreatedTime() > 86400) {
+function logout(Session $session): void
+{
     $session->destroy();
+    $_SESSION = [];
+
+    $params = session_get_cookie_params();
+    setcookie(session_name(), "", [
+        "expires" => time() - 3600,
+        "path" => $params["path"],
+        "domain" => $params["domain"],
+        "secure" => $params["secure"],
+        "httponly" => $params["httponly"],
+        "samesite" => $params["samesite"],
+    ]);
+}
+
+if (time() - $session->getCreatedTime() > 86400) {
+    logout($session);
     header("Location: /login");
     exit;
 }
 ```
 
-檔案模式下目錄不可用時建構子會直接返回而不啟動 Session，可用 `session_status()` 判斷。
+檔案模式下目錄不可用時建構子會直接返回而不啟動 Session，可用 `session_status()` 判斷。`destroy()` 不會清除 `$_SESSION` 與瀏覽器的 cookie，因此由 `logout()` 一併清除。
 
 ## API 參考
 

@@ -1,6 +1,6 @@
 # php-session-fallback - Documentation
 
-Last updated: 2026-10-25
+Last updated: 2026-12-26
 
 > Back to [README](../README.md)
 
@@ -8,9 +8,9 @@ Last updated: 2026-10-25
 
 - PHP 8.0 or higher
 - Composer
-- Redis mode: the PHP `redis` extension (provides the `redis` session save handler)
+- Redis mode: the PHP `redis` extension (provides the `redis` session save handler) and a Redis server with a password
 - A Redis client object exposing `isConnected()`, such as `pardnchiu\RDB` from [`pardnchiu/redis-cli`](https://github.com/pardnio/php-redis-cli)
-- File mode: `$_SERVER["DOCUMENT_ROOT"]/storage/sessions` creatable and writable
+- File mode: `$_SERVER["DOCUMENT_ROOT"]/storage/sessions` creatable and writable, with web access to it blocked
 
 ## Installation
 
@@ -29,6 +29,8 @@ cd php-session-fallback
 composer install
 ```
 
+Composer reports both packages as abandoned and still installs them.
+
 The package maps `PD\` to `src/` via PSR-4.
 
 ## Configuration
@@ -37,11 +39,13 @@ The package maps `PD\` to `src/` via PSR-4.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `REDIS_HOST` | Yes | Redis host; the `localhost` default in the source never applies because of cast precedence |
-| `REDIS_PORT` | Yes | Redis port; the `6379` default never applies for the same reason |
-| `REDIS_PASSWORD` | Yes | Redis password; set it to an empty string when there is none |
+| `REDIS_HOST` | Yes | Redis host |
+| `REDIS_PORT` | Yes | Redis port |
+| `REDIS_PASSWORD` | Yes | Redis password, letters and digits only; a Redis server without a password is rejected |
 
 The save path is built as `tcp://<host>:<port>?auth=<password>&database=0&persistent=1`.
+
+The values are read from `$_ENV`. PHP's bundled `php.ini` files leave it empty; set `variables_order = "EGPCS"` or load a `.env` file with a library such as phpdotenv. A missing variable prints a warning, and that output stops the session from starting.
 
 ### ini Settings Applied by the Constructor
 
@@ -55,6 +59,16 @@ The save path is built as `tcp://<host>:<port>?auth=<password>&database=0&persis
 | `session.save_path` | Redis URI or `DOCUMENT_ROOT/storage/sessions` |
 
 Override `display_errors` after construction if production must not print errors.
+
+### Block Web Access to Session Files
+
+In file mode, sessions are stored inside the document root. Deny the path in your web server, for example in nginx:
+
+```nginx
+location ^~ /storage/ {
+    deny all;
+}
+```
 
 ## Usage
 
@@ -100,17 +114,35 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 function login(Session $session, int $userId): void
 {
     $session->regenerateId();
+    $session->delete("created_time");
+    $session->getCreatedTime();
     $session->set("user_id", $userId);
 }
 
-if (time() - $session->getCreatedTime() > 86400) {
+function logout(Session $session): void
+{
     $session->destroy();
+    $_SESSION = [];
+
+    $params = session_get_cookie_params();
+    setcookie(session_name(), "", [
+        "expires" => time() - 3600,
+        "path" => $params["path"],
+        "domain" => $params["domain"],
+        "secure" => $params["secure"],
+        "httponly" => $params["httponly"],
+        "samesite" => $params["samesite"],
+    ]);
+}
+
+if (time() - $session->getCreatedTime() > 86400) {
+    logout($session);
     header("Location: /login");
     exit;
 }
 ```
 
-In file mode the constructor returns without starting a session when the directory is unusable; check it with `session_status()`.
+In file mode the constructor returns without starting a session when the directory is unusable; check it with `session_status()`. `destroy()` leaves `$_SESSION` and the browser cookie in place, so `logout()` clears both.
 
 ## API Reference
 
